@@ -12,6 +12,11 @@ struct TitleCard: View {
                 .font(.subheadline.bold())
                 .lineLimit(2)
             LengthLine(title: title)
+            if let latest = title.latestSeasonText {
+                Text(latest)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             ServiceBadges(services: title.services)
             ScoresLine(scores: title.scores)
         }

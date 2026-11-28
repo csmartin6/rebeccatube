@@ -49,6 +49,8 @@ struct TMDBClient: Sendable {
             backdrop: d.backdrop_path.flatMap { URL(string: "\(Self.images)/w1280\($0)") },
             runtime: isMovie ? d.runtime : d.typicalEpisodeRuntime,
             seasons: d.number_of_seasons,
+            latestSeason: d.latestAiredSeason?.number,
+            latestSeasonDate: d.latestAiredSeason?.date,
             tmdbRating: d.vote_average,
             imdbID: d.imdb_id ?? d.external_ids?.imdb_id,
             services: StreamingService.allCases.filter(ours.contains),
@@ -95,6 +97,12 @@ private struct Details: Decodable {
     let providers: Providers?
     let season1: Season?
     let last_episode_to_air: Episode?
+    let seasons: [SeasonSummary]?
+
+    struct SeasonSummary: Decodable {
+        let season_number: Int
+        let air_date: String?
+    }
 
     struct ExternalIDs: Decodable { let imdb_id: String? }
     struct Providers: Decodable { let results: [String: Region] }
@@ -105,9 +113,21 @@ private struct Details: Decodable {
 
     enum CodingKeys: String, CodingKey {
         case title, name, overview, poster_path, backdrop_path, release_date, first_air_date, runtime,
-             episode_run_time, number_of_seasons, vote_average, imdb_id, external_ids, last_episode_to_air
+             episode_run_time, number_of_seasons, vote_average, imdb_id, external_ids, last_episode_to_air, seasons
         case providers = "watch/providers"
         case season1 = "season/1"
+    }
+
+    /// The newest regular season (not specials) that has premiered.
+    var latestAiredSeason: (number: Int, date: Date)? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return (seasons ?? [])
+            .filter { $0.season_number > 0 }
+            .compactMap { s in s.air_date.flatMap(formatter.date(from:)).map { (number: s.season_number, date: $0) } }
+            .filter { $0.date <= Date() }
+            .max { $0.number < $1.number }
     }
 
     /// Median season-1 episode length — the show-level field is often empty, and

@@ -2,6 +2,7 @@ import Foundation
 
 /// How much time you have.
 enum Length: String, CaseIterable, Identifiable, Sendable {
+    case any = "Any"
     case halfHour = "~½ hour"
     case hour = "~1 hour"
     case movie = "Movie"
@@ -9,13 +10,21 @@ enum Length: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var isMovie: Bool { self == .movie }
 
+    /// Which kinds to search: false = shows, true = movies.
+    var searchesMovies: [Bool] {
+        switch self {
+        case .any: [false, true]
+        case .movie: [true]
+        case .halfHour, .hour: [false]
+        }
+    }
+
     /// Whether a show's typical episode length roughly fits.
     func fits(episodeMinutes: Int?) -> Bool {
-        guard let minutes = episodeMinutes else { return false }
         switch self {
-        case .halfHour: return minutes <= 40
-        case .hour: return minutes > 40
-        case .movie: return true
+        case .any, .movie: return true
+        case .halfHour: return (episodeMinutes ?? .max) <= 40
+        case .hour: return (episodeMinutes ?? 0) > 40
         }
     }
 }
@@ -70,6 +79,11 @@ enum Vibe: String, CaseIterable, Identifiable, Sendable {
     static func available(for length: Length) -> [Vibe] {
         allCases.filter { $0 != .reality || !length.isMovie }
     }
+
+    /// Whether this vibe can be searched for movies (or shows).
+    func applies(isMovie: Bool) -> Bool {
+        self != .reality || !isMovie
+    }
 }
 
 /// Minimum critic consensus.
@@ -95,8 +109,8 @@ enum CriticFilter: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Metacritic scores only exist for movies.
+    /// Metacritic scores only exist for movies (with "Any", it effectively means movies).
     static func available(for length: Length) -> [CriticFilter] {
-        allCases.filter { length.isMovie || ($0 != .metacritic70 && $0 != .metacritic80) }
+        allCases.filter { length.searchesMovies.contains(true) || ($0 != .metacritic70 && $0 != .metacritic80) }
     }
 }

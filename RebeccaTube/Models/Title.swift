@@ -14,6 +14,9 @@ struct Title: Identifiable, Hashable, Sendable {
     /// Movie length, or a show's typical episode length, in minutes.
     let runtime: Int?
     let seasons: Int?
+    /// Most recent season that has started airing, and when it premiered.
+    let latestSeason: Int?
+    let latestSeasonDate: Date?
     let tmdbRating: Double?
     let imdbID: String?
     /// Our services that stream it, in our preferred order.
@@ -27,6 +30,12 @@ struct Title: Identifiable, Hashable, Sendable {
             return runtime >= 60 ? "\(runtime / 60)h \(runtime % 60)m" : "\(runtime)m"
         }
         return "~\(runtime) min episodes"
+    }
+
+    /// "Latest: Season 3 · Jun 2024".
+    var latestSeasonText: String? {
+        guard !isMovie, let season = latestSeason, let date = latestSeasonDate else { return nil }
+        return "Latest: Season \(season) · \(date.formatted(.dateTime.month(.abbreviated).year()))"
     }
 
     /// When it would finish if started at `now` (the movie, or one episode).

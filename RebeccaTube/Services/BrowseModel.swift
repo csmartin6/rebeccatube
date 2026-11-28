@@ -8,7 +8,7 @@ import Observation
 @Observable
 @MainActor
 final class BrowseModel {
-    var length: Length = .hour { didSet { filtersChanged() } }
+    var length: Length = .any { didSet { filtersChanged() } }
     var vibe: Vibe = .anything { didSet { filtersChanged() } }
     var critics: CriticFilter = .any { didSet { filtersChanged() } }
     var services: Set<StreamingService> = BrowseModel.savedServices() {
@@ -22,7 +22,7 @@ final class BrowseModel {
 
     private let tmdb = TMDBClient(token: AppConfig.tmdbReadToken)
     private var nextPage = 1
-    private var totalPages = 1
+    private var totalPagesByKind: [Bool: Int] = [:]
     private var seen = Set<String>()
     private var generation = 0
     private var loadTask: Task<Void, Never>?
@@ -39,7 +39,7 @@ final class BrowseModel {
         titles = []
         seen = []
         nextPage = 1
-        totalPages = 1
+        totalPagesByKind = [:]
         errorMessage = nil
         loadMore()
     }
@@ -68,27 +68,35 @@ final class BrowseModel {
         isLoading = true
         defer { if generation == self.generation { isLoading = false } }
 
-        let isMovie = length.isMovie
         let chosen = StreamingService.allCases.filter(services.contains)
         let length = length, vibe = vibe, critics = critics
+        // Shows and/or movies; "Any" searches both and interleaves them.
+        let kinds = length.searchesMovies.filter { vibe.applies(isMovie: $0) }
         var found: [Title] = []
         var pagesScanned = 0
 
-        while found.count < Self.batchSize, nextPage <= totalPages, pagesScanned < Self.maxPagesPerBatch {
+        func hasMorePages() -> Bool { kinds.contains { nextPage <= (totalPagesByKind[$0] ?? 1) } }
+
+        while found.count < Self.batchSize, hasMorePages(), pagesScanned < Self.maxPagesPerBatch {
             guard generation == self.generation, !Task.isCancelled else { return }
             do {
-                let page = try await tmdb.discover(isMovie: isMovie, services: chosen, vibe: vibe, page: nextPage)
-                totalPages = min(page.totalPages, 500)
+                var perKind: [[Title]] = []
+                for isMovie in kinds where nextPage <= (totalPagesByKind[isMovie] ?? 1) {
+                    let page = try await tmdb.discover(isMovie: isMovie, services: chosen, vibe: vibe, page: nextPage)
+                    totalPagesByKind[isMovie] = min(page.totalPages, 500)
+
+                    let prefix = isMovie ? "movie" : "tv"
+                    let candidates = await details(for: page.ids.filter { !seen.contains("\(prefix)-\($0)") }, isMovie: isMovie)
+                    let matching = await withScores(candidates.filter {
+                        !$0.services.isEmpty && (isMovie || length.fits(episodeMinutes: $0.runtime))
+                    }).filter { critics.passes($0.scores) }
+                    perKind.append(matching)
+                }
                 nextPage += 1
                 pagesScanned += 1
 
-                let candidates = await details(for: page.ids.filter { !seen.contains("\(isMovie ? "movie" : "tv")-\($0)") }, isMovie: isMovie)
-                let matching = await withScores(candidates.filter {
-                    !$0.services.isEmpty && (isMovie || length.fits(episodeMinutes: $0.runtime))
-                }).filter { critics.passes($0.scores) }
-
                 guard generation == self.generation else { return }
-                for title in matching where seen.insert(title.id).inserted {
+                for title in Self.interleave(perKind) where seen.insert(title.id).inserted {
                     found.append(title)
                     titles.append(title)
                 }
@@ -99,7 +107,16 @@ final class BrowseModel {
             }
         }
         guard generation == self.generation else { return }
-        canLoadMore = nextPage <= totalPages
+        canLoadMore = hasMorePages()
+    }
+
+    /// [a1, a2], [b1, b2, b3] → a1, b1, a2, b2, b3 (keeps each list's popularity order).
+    private static func interleave(_ lists: [[Title]]) -> [Title] {
+        var result: [Title] = []
+        for index in 0..<(lists.map(\.count).max() ?? 0) {
+            for list in lists where index < list.count { result.append(list[index]) }
+        }
+        return result
     }
 
     private nonisolated func details(for ids: [Int], isMovie: Bool) async -> [Title] {
