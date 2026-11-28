@@ -8,6 +8,8 @@ struct Title: Identifiable, Hashable, Sendable {
     let isMovie: Bool
     let name: String
     let year: String?
+    /// Movie release date (shows use `latestSeasonDate`).
+    let releaseDate: Date?
     let overview: String
     let poster: URL?
     let backdrop: URL?
@@ -30,6 +32,17 @@ struct Title: Identifiable, Hashable, Sendable {
             return runtime >= 60 ? "\(runtime / 60)h \(runtime % 60)m" : "\(runtime)m"
         }
         return "~\(runtime) min episodes"
+    }
+
+    /// What "Newest" sorts by: the movie's release, or the latest season's premiere.
+    var recencyDate: Date? {
+        isMovie ? releaseDate : latestSeasonDate
+    }
+
+    /// "Released Mar 14, 2026" for movies.
+    var releaseText: String? {
+        guard isMovie, let releaseDate else { return nil }
+        return "Released \(releaseDate.formatted(date: .abbreviated, time: .omitted))"
     }
 
     /// "Latest: Season 3 · Jun 2024".

@@ -12,7 +12,7 @@ struct TitleCard: View {
                 .font(.subheadline.bold())
                 .lineLimit(2)
             LengthLine(title: title)
-            if let latest = title.latestSeasonText {
+            if let latest = title.latestSeasonText ?? recentReleaseText {
                 Text(latest)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -21,6 +21,12 @@ struct TitleCard: View {
             ScoresLine(scores: title.scores)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Full release date for movies from the past year (older ones just show the year).
+    private var recentReleaseText: String? {
+        guard let date = title.releaseDate, Date().timeIntervalSince(date) < 365 * 86_400 else { return nil }
+        return title.releaseText
     }
 }
 

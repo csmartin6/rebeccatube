@@ -18,6 +18,10 @@ struct TitleDetailView: View {
                             .font(.title.bold())
                         LengthLine(title: title)
                             .font(.headline)
+                        if let released = title.releaseText {
+                            Text(released)
+                                .foregroundStyle(.secondary)
+                        }
                         if let seasons = title.seasons, !title.isMovie {
                             Text([seasons == 1 ? "1 season" : "\(seasons) seasons", title.latestSeasonText]
                                 .compactMap { $0 }.joined(separator: " · "))

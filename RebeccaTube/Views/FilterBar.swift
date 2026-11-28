@@ -14,6 +14,7 @@ struct FilterBar: View {
 
             ChipRow(title: "Vibe", options: Vibe.available(for: model.length), selection: $model.vibe) { $0.rawValue }
             ChipRow(title: "Critics", options: CriticFilter.available(for: model.length), selection: $model.critics) { $0.rawValue }
+            ChipRow(title: "Sort", options: SortOrder.allCases, selection: $model.sort) { $0.rawValue }
 
             Button {
                 choosingServices = true

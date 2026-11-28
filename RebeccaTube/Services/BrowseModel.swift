@@ -11,6 +11,7 @@ final class BrowseModel {
     var length: Length = .any { didSet { filtersChanged() } }
     var vibe: Vibe = .anything { didSet { filtersChanged() } }
     var critics: CriticFilter = .any { didSet { filtersChanged() } }
+    var sort: SortOrder = .popular { didSet { filtersChanged() } }
     var services: Set<StreamingService> = BrowseModel.savedServices() {
         didSet { saveServices(); filtersChanged() }
     }
@@ -69,7 +70,7 @@ final class BrowseModel {
         defer { if generation == self.generation { isLoading = false } }
 
         let chosen = StreamingService.allCases.filter(services.contains)
-        let length = length, vibe = vibe, critics = critics
+        let length = length, vibe = vibe, critics = critics, sort = sort
         // Shows and/or movies; "Any" searches both and interleaves them.
         let kinds = length.searchesMovies.filter { vibe.applies(isMovie: $0) }
         var found: [Title] = []
@@ -82,7 +83,7 @@ final class BrowseModel {
             do {
                 var perKind: [[Title]] = []
                 for isMovie in kinds where nextPage <= (totalPagesByKind[isMovie] ?? 1) {
-                    let page = try await tmdb.discover(isMovie: isMovie, services: chosen, vibe: vibe, page: nextPage)
+                    let page = try await tmdb.discover(isMovie: isMovie, services: chosen, vibe: vibe, sort: sort, page: nextPage)
                     totalPagesByKind[isMovie] = min(page.totalPages, 500)
 
                     let prefix = isMovie ? "movie" : "tv"
@@ -100,6 +101,7 @@ final class BrowseModel {
                     found.append(title)
                     titles.append(title)
                 }
+                if sort == .newest { titles = Self.newestFirst(titles) }
             } catch {
                 guard generation == self.generation else { return }
                 errorMessage = "Couldn't reach TMDB. Check your connection and try again."
@@ -108,6 +110,18 @@ final class BrowseModel {
         }
         guard generation == self.generation else { return }
         canLoadMore = hasMorePages()
+    }
+
+    /// Most recent release / latest season first; undated titles last (stable).
+    private static func newestFirst(_ titles: [Title]) -> [Title] {
+        titles.enumerated().sorted { a, b in
+            switch (a.element.recencyDate, b.element.recencyDate) {
+            case let (x?, y?) where x != y: return x > y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            default: return a.offset < b.offset
+            }
+        }.map(\.element)
     }
 
     /// [a1, a2], [b1, b2, b3] → a1, b1, a2, b2, b3 (keeps each list's popularity order).

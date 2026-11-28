@@ -86,6 +86,14 @@ enum Vibe: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// Result order.
+enum SortOrder: String, CaseIterable, Identifiable, Sendable {
+    case popular = "Popular"
+    case newest = "Newest"
+
+    var id: String { rawValue }
+}
+
 /// Minimum critic consensus.
 ///
 /// OMDb no longer returns Rotten Tomatoes scores, and only has Metacritic for

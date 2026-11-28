@@ -9,7 +9,7 @@ struct TMDBClient: Sendable {
     private static let images = "https://image.tmdb.org/t/p"
 
     /// One page of titles on our services matching the vibe, most popular first.
-    func discover(isMovie: Bool, services: [StreamingService], vibe: Vibe, page: Int) async throws -> (ids: [Int], totalPages: Int) {
+    func discover(isMovie: Bool, services: [StreamingService], vibe: Vibe, sort: SortOrder, page: Int) async throws -> (ids: [Int], totalPages: Int) {
         let providers = services.flatMap(\.tmdbProviderIDs).map(String.init).joined(separator: "|")
         var query: [String: String] = [
             "watch_region": "US",
@@ -22,6 +22,21 @@ struct TMDBClient: Sendable {
             "page": String(page),
         ]
         if isMovie { query["with_runtime.gte"] = "60" } // skip shorts
+        if sort == .newest {
+            let today = Self.dayString(Date())
+            if isMovie {
+                // Newest releases first; fewer votes required since new films have few.
+                query["sort_by"] = "primary_release_date.desc"
+                query["primary_release_date.lte"] = today
+                query["vote_count.gte"] = "20"
+            } else {
+                // TMDB can't sort by latest season, so take popular shows with episodes
+                // in the last two years; the app orders them by latest season date.
+                query["air_date.gte"] = Self.dayString(Date().addingTimeInterval(-730 * 86_400))
+                query["air_date.lte"] = today
+                query["vote_count.gte"] = "10"
+            }
+        }
         if let genres = vibe.genres(isMovie: isMovie) { query["with_genres"] = genres }
         if let keywords = vibe.keywords { query["with_keywords"] = keywords }
 
@@ -44,6 +59,7 @@ struct TMDBClient: Sendable {
             isMovie: isMovie,
             name: (isMovie ? d.title : d.name) ?? "Untitled",
             year: date.flatMap { $0.count >= 4 ? String($0.prefix(4)) : nil },
+            releaseDate: isMovie ? date.flatMap(Self.parseDay) : nil,
             overview: d.overview ?? "",
             poster: d.poster_path.flatMap { URL(string: "\(Self.images)/w500\($0)") },
             backdrop: d.backdrop_path.flatMap { URL(string: "\(Self.images)/w1280\($0)") },
@@ -57,6 +73,17 @@ struct TMDBClient: Sendable {
             scores: nil
         )
     }
+
+    private static func dayFormatter() -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }
+
+    static func parseDay(_ string: String) -> Date? { dayFormatter().date(from: string) }
+    static func dayString(_ date: Date) -> String { dayFormatter().string(from: date) }
 
     private func get<T: Decodable>(_ path: String, _ query: [String: String]) async throws -> T {
         var components = URLComponents(string: Self.base + path)!
