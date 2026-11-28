@@ -5,7 +5,7 @@ An iPhone, iPad and Apple TV app for finding something to watch on the streaming
 Filter by:
 - **How long you have:** ~½ hour, ~1 hour or Movie. Shows use season 1's typical episode length; movies show their runtime and when they'd finish if you start now.
 - **Vibe:** Comedy, Drama, Crime, True Crime, Mystery, Period, Sci-Fi & Fantasy, Feel-Good, and more.
-- **Critics:** Rotten Tomatoes, Metacritic or IMDb thresholds.
+- **Critics:** IMDb (shows and movies) or Metacritic (movies) thresholds. OMDb no longer provides Rotten Tomatoes scores.
 
 Selecting a title shows details and opens the streaming app.
 

@@ -13,7 +13,7 @@ struct FilterBar: View {
             .pickerStyle(.segmented)
 
             ChipRow(title: "Vibe", options: Vibe.available(for: model.length), selection: $model.vibe) { $0.rawValue }
-            ChipRow(title: "Critics", options: CriticFilter.allCases, selection: $model.critics) { $0.rawValue }
+            ChipRow(title: "Critics", options: CriticFilter.available(for: model.length), selection: $model.critics) { $0.rawValue }
 
             Button {
                 choosingServices = true

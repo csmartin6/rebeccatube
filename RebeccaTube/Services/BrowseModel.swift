@@ -52,6 +52,7 @@ final class BrowseModel {
 
     private func filtersChanged() {
         if vibe != .anything && !Vibe.available(for: length).contains(vibe) { vibe = .anything; return }
+        if !CriticFilter.available(for: length).contains(critics) { critics = .any; return }
         reload()
     }
 

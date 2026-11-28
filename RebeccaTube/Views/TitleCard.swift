@@ -73,16 +73,16 @@ struct ServiceBadges: View {
     }
 }
 
-/// "RT 94% · MC 84 · IMDb 8.4".
+/// "IMDb 8.4 · MC 84" (plus Rotten Tomatoes if OMDb ever returns it again).
 struct ScoresLine: View {
     let scores: CriticScores?
 
     var body: some View {
         if let scores, !scores.isEmpty {
             let parts = [
-                scores.rottenTomatoes.map { "🍅 \($0)%" },
-                scores.metacritic.map { "MC \($0)" },
                 scores.imdb.map { "IMDb \($0.formatted(.number.precision(.fractionLength(1))))" },
+                scores.metacritic.map { "MC \($0)" },
+                scores.rottenTomatoes.map { "🍅 \($0)%" },
             ].compactMap { $0 }
             Text(parts.joined(separator: " · "))
                 .font(.caption.monospacedDigit())

@@ -73,22 +73,30 @@ enum Vibe: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// Minimum critic consensus.
+///
+/// OMDb no longer returns Rotten Tomatoes scores, and only has Metacritic for
+/// movies, so the options are IMDb (everything) and Metacritic (movies).
 enum CriticFilter: String, CaseIterable, Identifiable, Sendable {
     case any = "Any"
-    case rottenTomatoes80 = "RT 80%+"
-    case rottenTomatoes90 = "RT 90%+"
-    case metacritic70 = "Metacritic 70+"
     case imdb75 = "IMDb 7.5+"
+    case imdb8 = "IMDb 8+"
+    case metacritic70 = "Metacritic 70+"
+    case metacritic80 = "Metacritic 80+"
 
     var id: String { rawValue }
 
     func passes(_ scores: CriticScores?) -> Bool {
         switch self {
         case .any: return true
-        case .rottenTomatoes80: return (scores?.rottenTomatoes ?? 0) >= 80
-        case .rottenTomatoes90: return (scores?.rottenTomatoes ?? 0) >= 90
-        case .metacritic70: return (scores?.metacritic ?? 0) >= 70
         case .imdb75: return (scores?.imdb ?? 0) >= 7.5
+        case .imdb8: return (scores?.imdb ?? 0) >= 8
+        case .metacritic70: return (scores?.metacritic ?? 0) >= 70
+        case .metacritic80: return (scores?.metacritic ?? 0) >= 80
         }
+    }
+
+    /// Metacritic scores only exist for movies.
+    static func available(for length: Length) -> [CriticFilter] {
+        allCases.filter { length.isMovie || ($0 != .metacritic70 && $0 != .metacritic80) }
     }
 }
