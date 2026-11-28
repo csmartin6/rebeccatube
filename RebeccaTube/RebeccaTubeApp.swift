@@ -25,7 +25,8 @@ enum LinkTest {
         try? await Task.sleep(for: .seconds(2))
         let isWeb = url.scheme == "https"
         let ok = await UIApplication.shared.open(url, options: isWeb ? [.universalLinksOnly: true] : [:])
-        print("LINKTEST \(url.absoluteString) -> \(ok ? "OPENED" : "REFUSED")")
+        // stderr is unbuffered, so the result arrives even if the app is suspended right after.
+        fputs("LINKTEST \(url.absoluteString) -> \(ok ? "OPENED" : "REFUSED")\n", stderr)
     }
 }
 #endif
