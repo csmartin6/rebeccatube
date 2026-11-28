@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Details plus a "Watch on …" button for each of our services that has it.
 struct TitleDetailView: View {
@@ -64,12 +65,11 @@ struct WatchButton: View {
     let titleName: String
     /// Links straight to this title in the app (from Wikidata), if known.
     let directLinks: [URL]
-    @Environment(\.openURL) private var openURL
     @State private var failed = false
 
     var body: some View {
         Button {
-            tryOpen(directLinks + service.candidateURLs)
+            Task { await watch() }
         } label: {
             Label(directLinks.isEmpty ? "Open \(service.name)" : "Watch on \(service.name)",
                   systemImage: directLinks.isEmpty ? "arrow.up.forward.app" : "play.fill")
@@ -86,10 +86,28 @@ struct WatchButton: View {
         }
     }
 
-    private func tryOpen(_ urls: [URL]) {
-        guard let url = urls.first else { failed = true; return }
-        openURL(url) { accepted in
-            if !accepted { tryOpen(Array(urls.dropFirst())) }
+    /// Title link → app link → App Store/website.
+    ///
+    /// Web links are opened as *universal links only*: the system hands them to the
+    /// installed app that claims them, or reports failure. (Opened normally, Apple TV
+    /// has no browser to fall back to and simply refuses them.)
+    private func watch() async {
+        for url in directLinks + service.appLinks {
+            if await open(url, appOnly: true) { return }
         }
+        #if os(tvOS)
+        let fallback = service.fallbackURL
+        #else
+        // On iPhone/iPad, show the title's web page if we have one.
+        let fallback = directLinks.first { $0.scheme == "https" } ?? service.fallbackURL
+        #endif
+        if await open(fallback, appOnly: false) { return }
+        failed = true
+    }
+
+    private func open(_ url: URL, appOnly: Bool) async -> Bool {
+        let isWeb = url.scheme == "https" || url.scheme == "http"
+        let options: [UIApplication.OpenExternalURLOptionsKey: Any] = isWeb && appOnly ? [.universalLinksOnly: true] : [:]
+        return await UIApplication.shared.open(url, options: options)
     }
 }

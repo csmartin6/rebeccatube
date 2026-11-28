@@ -93,14 +93,32 @@ enum StreamingService: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
-    /// URLs to try, in order, to open this app.
-    var candidateURLs: [URL] {
-        var urls = urlSchemes.compactMap(URL.init(string:))
+    /// A web address the app claims as a universal link (per the service's
+    /// apple-app-site-association file), so opening it launches the app.
+    private var universalHome: String? {
+        switch self {
+        case .hboMax: "https://play.hbomax.com/"
+        case .netflix: "https://www.netflix.com/browse"
+        case .hulu: "https://www.hulu.com/open/"
+        case .disneyPlus: "https://www.disneyplus.com/"
+        case .peacock: "https://www.peacocktv.com/watch/home"
+        case .paramountPlus: "https://www.paramountplus.com/"
+        case .starz, .mgmPlus: nil
+        }
+    }
+
+    /// Ways to open the app itself, tried in order: its universal link, then URL schemes.
+    var appLinks: [URL] {
+        ([universalHome].compactMap { $0 } + urlSchemes).compactMap(URL.init(string:))
+    }
+
+    /// Last resort when the app won't open: its App Store page on Apple TV,
+    /// the website on iPhone/iPad.
+    var fallbackURL: URL {
         #if os(tvOS)
-        urls.append(URL(string: "https://apps.apple.com/us/app/id\(appStoreID)")!)
+        URL(string: "https://apps.apple.com/us/app/id\(appStoreID)")!
         #else
-        urls.append(URL(string: website)!)
+        URL(string: website)!
         #endif
-        return urls
     }
 }

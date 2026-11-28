@@ -15,7 +15,7 @@ actor WikidataClient {
         let query = """
         SELECT ?p ?v WHERE {
           ?item wdt:\(tmdbProperty) "\(title.tmdbID)" .
-          VALUES ?p { wdt:P1874 wdt:P6466 wdt:P6467 wdt:P13902 wdt:P7595 wdt:P7596 wdt:P8298 wdt:P11815 }
+          VALUES ?p { wdt:P1874 wdt:P6466 wdt:P6467 wdt:P13902 wdt:P7595 wdt:P7596 wdt:P8298 }
           ?item ?p ?v .
         }
         """
@@ -60,7 +60,8 @@ actor WikidataClient {
         // Newer "show/<uuid>" IDs match today's HBO Max; older "series/urn:hbo:…" ones may redirect.
         links[.hboMax] = urls("P8298") { "https://play.hbomax.com/\($0)" }
             .sorted { $0.absoluteString.contains("/show/") && !$1.absoluteString.contains("/show/") }
-        links[.peacock] = urls("P11815") { "https://www.peacocktv.com/stream-\($0)" }
+        // Peacock's IDs in Wikidata are "stream-tv/…" web pages, which the Peacock app
+        // doesn't claim (it only handles /watch/* and /deeplink/*), so they're not used.
 
         return links.filter { !$0.value.isEmpty }
     }
