@@ -1,0 +1,94 @@
+import Foundation
+
+/// How much time you have.
+enum Length: String, CaseIterable, Identifiable, Sendable {
+    case halfHour = "~½ hour"
+    case hour = "~1 hour"
+    case movie = "Movie"
+
+    var id: String { rawValue }
+    var isMovie: Bool { self == .movie }
+
+    /// Whether a show's typical episode length roughly fits.
+    func fits(episodeMinutes: Int?) -> Bool {
+        guard let minutes = episodeMinutes else { return false }
+        switch self {
+        case .halfHour: return minutes <= 40
+        case .hour: return minutes > 40
+        case .movie: return true
+        }
+    }
+}
+
+/// The vibe: TMDB genres and/or keywords (any match).
+enum Vibe: String, CaseIterable, Identifiable, Sendable {
+    case anything = "Anything"
+    case comedy = "Comedy"
+    case drama = "Drama"
+    case crime = "Crime"
+    case trueCrime = "True Crime"
+    case mystery = "Mystery"
+    case period = "Period"
+    case sciFi = "Sci-Fi & Fantasy"
+    case feelGood = "Feel-Good"
+    case action = "Action"
+    case documentary = "Documentary"
+    case animation = "Animation"
+    case reality = "Reality"
+
+    var id: String { rawValue }
+
+    /// Pipe-separated TMDB genre IDs (OR), or nil.
+    func genres(isMovie: Bool) -> String? {
+        switch self {
+        case .comedy: "35"
+        case .drama: "18"
+        case .crime: "80"
+        case .mystery: "9648"
+        case .sciFi: isMovie ? "878|14" : "10765"
+        case .action: isMovie ? "28|12" : "10759"
+        case .documentary: "99"
+        case .animation: "16"
+        case .reality: isMovie ? nil : "10764"
+        case .anything, .trueCrime, .period, .feelGood: nil
+        }
+    }
+
+    /// Pipe-separated TMDB keyword IDs (OR), or nil.
+    var keywords: String? {
+        switch self {
+        // period drama, costume drama, historical fiction, historical
+        case .period: "15060|195013|12995|15126"
+        case .trueCrime: "33722"
+        // feel good, feelgood
+        case .feelGood: "383896|275276"
+        default: nil
+        }
+    }
+
+    /// Vibes that make sense for the chosen length.
+    static func available(for length: Length) -> [Vibe] {
+        allCases.filter { $0 != .reality || !length.isMovie }
+    }
+}
+
+/// Minimum critic consensus.
+enum CriticFilter: String, CaseIterable, Identifiable, Sendable {
+    case any = "Any"
+    case rottenTomatoes80 = "RT 80%+"
+    case rottenTomatoes90 = "RT 90%+"
+    case metacritic70 = "Metacritic 70+"
+    case imdb75 = "IMDb 7.5+"
+
+    var id: String { rawValue }
+
+    func passes(_ scores: CriticScores?) -> Bool {
+        switch self {
+        case .any: return true
+        case .rottenTomatoes80: return (scores?.rottenTomatoes ?? 0) >= 80
+        case .rottenTomatoes90: return (scores?.rottenTomatoes ?? 0) >= 90
+        case .metacritic70: return (scores?.metacritic ?? 0) >= 70
+        case .imdb75: return (scores?.imdb ?? 0) >= 7.5
+        }
+    }
+}

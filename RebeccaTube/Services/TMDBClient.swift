@@ -1,0 +1,120 @@
+import Foundation
+
+/// The Movie Database API (themoviedb.org). Uses the read-access token from AppConfig.
+struct TMDBClient: Sendable {
+    let token: String
+    var session: URLSession = .shared
+
+    private static let base = "https://api.themoviedb.org/3"
+    private static let images = "https://image.tmdb.org/t/p"
+
+    /// One page of titles on our services matching the vibe, most popular first.
+    func discover(isMovie: Bool, services: [StreamingService], vibe: Vibe, page: Int) async throws -> (ids: [Int], totalPages: Int) {
+        let providers = services.flatMap(\.tmdbProviderIDs).map(String.init).joined(separator: "|")
+        var query: [String: String] = [
+            "watch_region": "US",
+            "with_watch_providers": providers,
+            "with_watch_monetization_types": "flatrate",
+            "sort_by": "popularity.desc",
+            "vote_count.gte": isMovie ? "150" : "40",
+            "include_adult": "false",
+            "language": "en-US",
+            "page": String(page),
+        ]
+        if isMovie { query["with_runtime.gte"] = "60" } // skip shorts
+        if let genres = vibe.genres(isMovie: isMovie) { query["with_genres"] = genres }
+        if let keywords = vibe.keywords { query["with_keywords"] = keywords }
+
+        let response: DiscoverResponse = try await get("/discover/\(isMovie ? "movie" : "tv")", query)
+        return (response.results.map(\.id), response.total_pages)
+    }
+
+    /// Full details: runtime, IMDb ID and which of our services stream it.
+    func title(id: Int, isMovie: Bool) async throws -> Title {
+        let extras = isMovie ? "external_ids,watch/providers" : "external_ids,watch/providers,season/1"
+        let d: Details = try await get("/\(isMovie ? "movie" : "tv")/\(id)", ["append_to_response": extras, "language": "en-US"])
+
+        let flatrate = d.providers?.results["US"]?.flatrate ?? []
+        let ours = Set(flatrate.compactMap { StreamingService.service(forProviderID: $0.provider_id) })
+        let date = isMovie ? d.release_date : d.first_air_date
+
+        return Title(
+            id: "\(isMovie ? "movie" : "tv")-\(id)",
+            tmdbID: id,
+            isMovie: isMovie,
+            name: (isMovie ? d.title : d.name) ?? "Untitled",
+            year: date.flatMap { $0.count >= 4 ? String($0.prefix(4)) : nil },
+            overview: d.overview ?? "",
+            poster: d.poster_path.flatMap { URL(string: "\(Self.images)/w500\($0)") },
+            backdrop: d.backdrop_path.flatMap { URL(string: "\(Self.images)/w1280\($0)") },
+            runtime: isMovie ? d.runtime : d.typicalEpisodeRuntime,
+            seasons: d.number_of_seasons,
+            tmdbRating: d.vote_average,
+            imdbID: d.imdb_id ?? d.external_ids?.imdb_id,
+            services: StreamingService.allCases.filter(ours.contains),
+            scores: nil
+        )
+    }
+
+    private func get<T: Decodable>(_ path: String, _ query: [String: String]) async throws -> T {
+        var components = URLComponents(string: Self.base + path)!
+        components.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
+        var request = URLRequest(url: components.url!)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await session.data(for: request)
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw URLError(.badServerResponse)
+        }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+}
+
+// MARK: - TMDB JSON
+
+private struct DiscoverResponse: Decodable {
+    let results: [Item]
+    let total_pages: Int
+    struct Item: Decodable { let id: Int }
+}
+
+private struct Details: Decodable {
+    let title: String?
+    let name: String?
+    let overview: String?
+    let poster_path: String?
+    let backdrop_path: String?
+    let release_date: String?
+    let first_air_date: String?
+    let runtime: Int?
+    let episode_run_time: [Int]?
+    let number_of_seasons: Int?
+    let vote_average: Double?
+    let imdb_id: String?
+    let external_ids: ExternalIDs?
+    let providers: Providers?
+    let season1: Season?
+    let last_episode_to_air: Episode?
+
+    struct ExternalIDs: Decodable { let imdb_id: String? }
+    struct Providers: Decodable { let results: [String: Region] }
+    struct Region: Decodable { let flatrate: [Provider]? }
+    struct Provider: Decodable { let provider_id: Int }
+    struct Season: Decodable { let episodes: [Episode]? }
+    struct Episode: Decodable { let runtime: Int? }
+
+    enum CodingKeys: String, CodingKey {
+        case title, name, overview, poster_path, backdrop_path, release_date, first_air_date, runtime,
+             episode_run_time, number_of_seasons, vote_average, imdb_id, external_ids, last_episode_to_air
+        case providers = "watch/providers"
+        case season1 = "season/1"
+    }
+
+    /// Median season-1 episode length — the show-level field is often empty, and
+    /// the latest episode can be a long finale.
+    var typicalEpisodeRuntime: Int? {
+        let lengths = (season1?.episodes ?? []).compactMap(\.runtime).filter { $0 > 0 }.sorted()
+        if !lengths.isEmpty { return lengths[lengths.count / 2] }
+        return episode_run_time?.first ?? last_episode_to_air?.runtime
+    }
+}

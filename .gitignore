@@ -1,0 +1,11 @@
+# Secrets — never commit API keys/tokens
+Config/Secrets.xcconfig
+
+# macOS
+.DS_Store
+
+# Xcode
+xcuserdata/
+DerivedData/
+build/
+*.xcuserstate

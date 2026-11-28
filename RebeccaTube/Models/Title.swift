@@ -1,0 +1,45 @@
+import Foundation
+
+/// A show or movie available on at least one of our services.
+struct Title: Identifiable, Hashable, Sendable {
+    /// "tv-1438" / "movie-603" (TMDB IDs overlap between TV and movies).
+    let id: String
+    let tmdbID: Int
+    let isMovie: Bool
+    let name: String
+    let year: String?
+    let overview: String
+    let poster: URL?
+    let backdrop: URL?
+    /// Movie length, or a show's typical episode length, in minutes.
+    let runtime: Int?
+    let seasons: Int?
+    let tmdbRating: Double?
+    let imdbID: String?
+    /// Our services that stream it, in our preferred order.
+    let services: [StreamingService]
+    var scores: CriticScores?
+
+    /// "2h 12m" for movies, "~45 min episodes" for shows.
+    var runtimeText: String? {
+        guard let runtime else { return nil }
+        if isMovie {
+            return runtime >= 60 ? "\(runtime / 60)h \(runtime % 60)m" : "\(runtime)m"
+        }
+        return "~\(runtime) min episodes"
+    }
+
+    /// When it would finish if started at `now` (the movie, or one episode).
+    func finishTime(startingAt now: Date) -> Date? {
+        runtime.map { now.addingTimeInterval(TimeInterval($0 * 60)) }
+    }
+}
+
+/// Critic and audience scores from OMDb.
+struct CriticScores: Hashable, Codable, Sendable {
+    var rottenTomatoes: Int?
+    var metacritic: Int?
+    var imdb: Double?
+
+    var isEmpty: Bool { rottenTomatoes == nil && metacritic == nil && imdb == nil }
+}

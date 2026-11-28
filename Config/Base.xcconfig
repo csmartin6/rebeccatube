@@ -1,0 +1,2 @@
+// Shared build settings. Secrets (API keys) come from the gitignored Secrets.xcconfig.
+#include? "Secrets.xcconfig"
