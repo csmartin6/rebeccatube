@@ -2,11 +2,11 @@
 
 An iPhone, iPad and Apple TV app for finding something to watch on the streaming services we have: HBO Max, Netflix, Hulu, Disney+, Peacock, Paramount+, Starz and MGM+.
 
-Filter by:
+**Search** finds a show or movie by name across all of our services. **Browse** filters by:
 - **How long you have:** Any, ~½ hour, ~1 hour or Movie. Shows use season 1's typical episode length; movies show their runtime and when they'd finish if you start now.
 - **Vibe:** Comedy, Drama, Crime, True Crime, Mystery, Period, Sci-Fi & Fantasy, Feel-Good, and more.
 - **Sort:** Popular, or Newest (latest movie release or season premiere first).
-- **Critics:** IMDb (shows and movies) or Metacritic (movies) thresholds. OMDb no longer provides Rotten Tomatoes scores.
+- **Critics:** IMDb (shows and movies), Rotten Tomatoes or Metacritic (movies) thresholds.
 
 Series show when their latest season premiered. Selecting a title shows details; **Watch on …** opens the title directly in the app when its ID is known (from Wikidata: Netflix, Hulu, Disney+, HBO Max, Peacock), otherwise **Open …** opens the app.
 

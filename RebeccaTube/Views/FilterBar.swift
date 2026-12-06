@@ -21,7 +21,10 @@ struct FilterBar: View {
             } label: {
                 Label(servicesLabel, systemImage: "tv")
             }
-            #if !os(tvOS)
+            #if os(tvOS)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .focusSection()
+            #else
             .buttonStyle(.bordered)
             #endif
         }
@@ -84,6 +87,11 @@ private struct ChipRow<Option: Hashable>: View {
             .scrollClipDisabled()
             #endif
         }
+        #if os(tvOS)
+        // Up/Down stops at every row, even from a column where this row has no chip.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .focusSection()
+        #endif
     }
 }
 

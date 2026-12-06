@@ -5,7 +5,10 @@ import UIKit
 struct RebeccaTubeApp: App {
     var body: some Scene {
         WindowGroup {
-            BrowseView()
+            TabView {
+                Tab("Browse", systemImage: "popcorn") { BrowseView() }
+                Tab("Search", systemImage: "magnifyingglass", role: .search) { SearchView() }
+            }
                 #if DEBUG
                 .task { await LinkTest.runIfRequested() }
                 #endif

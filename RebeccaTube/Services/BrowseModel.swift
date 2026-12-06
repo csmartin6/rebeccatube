@@ -21,7 +21,7 @@ final class BrowseModel {
     private(set) var canLoadMore = false
     private(set) var errorMessage: String?
 
-    private let tmdb = TMDBClient(token: AppConfig.tmdbReadToken)
+    private let loader = TitleLoader(tmdb: TMDBClient(token: AppConfig.tmdbReadToken))
     private var nextPage = 1
     private var totalPagesByKind: [Bool: Int] = [:]
     private var seen = Set<String>()
@@ -83,12 +83,12 @@ final class BrowseModel {
             do {
                 var perKind: [[Title]] = []
                 for isMovie in kinds where nextPage <= (totalPagesByKind[isMovie] ?? 1) {
-                    let page = try await tmdb.discover(isMovie: isMovie, services: chosen, vibe: vibe, sort: sort, page: nextPage)
+                    let page = try await loader.tmdb.discover(isMovie: isMovie, services: chosen, vibe: vibe, sort: sort, page: nextPage)
                     totalPagesByKind[isMovie] = min(page.totalPages, 500)
 
                     let prefix = isMovie ? "movie" : "tv"
-                    let candidates = await details(for: page.ids.filter { !seen.contains("\(prefix)-\($0)") }, isMovie: isMovie)
-                    let matching = await withScores(candidates.filter {
+                    let candidates = await loader.details(for: page.ids.filter { !seen.contains("\(prefix)-\($0)") }.map { TitleRef(id: $0, isMovie: isMovie) })
+                    let matching = await loader.withScores(candidates.filter {
                         !$0.services.isEmpty && (isMovie || length.fits(episodeMinutes: $0.runtime))
                     }).filter { critics.passes($0.scores) }
                     perKind.append(matching)
@@ -131,32 +131,6 @@ final class BrowseModel {
             for list in lists where index < list.count { result.append(list[index]) }
         }
         return result
-    }
-
-    private nonisolated func details(for ids: [Int], isMovie: Bool) async -> [Title] {
-        let tmdb = tmdb
-        return await withTaskGroup(of: (Int, Title?).self) { group in
-            for (index, id) in ids.enumerated() {
-                group.addTask { (index, try? await tmdb.title(id: id, isMovie: isMovie)) }
-            }
-            var results: [(Int, Title)] = []
-            for await (index, title) in group {
-                if let title { results.append((index, title)) }
-            }
-            return results.sorted { $0.0 < $1.0 }.map(\.1) // keep popularity order
-        }
-    }
-
-    private nonisolated func withScores(_ titles: [Title]) async -> [Title] {
-        await withTaskGroup(of: (Int, CriticScores?).self) { group in
-            for (index, title) in titles.enumerated() {
-                guard let imdbID = title.imdbID else { continue }
-                group.addTask { (index, await OMDbClient.shared.scores(imdbID: imdbID)) }
-            }
-            var scored = titles
-            for await (index, scores) in group { scored[index].scores = scores }
-            return scored
-        }
     }
 
     // MARK: - Remember which services are selected

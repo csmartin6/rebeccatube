@@ -44,6 +44,24 @@ struct TMDBClient: Sendable {
         return (response.results.map(\.id), response.total_pages)
     }
 
+    /// Shows and movies matching a name, best match first (first two pages).
+    func search(_ text: String) async throws -> [TitleRef] {
+        var refs: [TitleRef] = []
+        var page = 1, totalPages = 1
+        while page <= min(totalPages, 2) {
+            let response: SearchResponse = try await get("/search/multi", [
+                "query": text, "include_adult": "false", "language": "en-US", "page": String(page),
+            ])
+            totalPages = response.total_pages
+            page += 1
+            for item in response.results where item.media_type == "tv" || item.media_type == "movie" {
+                let ref = TitleRef(id: item.id, isMovie: item.media_type == "movie")
+                if !refs.contains(ref) { refs.append(ref) }
+            }
+        }
+        return refs
+    }
+
     /// Full details: runtime, IMDb ID and which of our services stream it.
     func title(id: Int, isMovie: Bool) async throws -> Title {
         let extras = isMovie ? "external_ids,watch/providers" : "external_ids,watch/providers,season/1"
@@ -105,6 +123,15 @@ private struct DiscoverResponse: Decodable {
     let results: [Item]
     let total_pages: Int
     struct Item: Decodable { let id: Int }
+}
+
+private struct SearchResponse: Decodable {
+    let results: [Item]
+    let total_pages: Int
+    struct Item: Decodable {
+        let id: Int
+        let media_type: String // "tv", "movie" or "person"
+    }
 }
 
 private struct Details: Decodable {

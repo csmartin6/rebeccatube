@@ -3,10 +3,20 @@ import SwiftUI
 /// Poster with title, length, finish time, services and scores.
 struct TitleCard: View {
     let title: Title
+    @Environment(\.isFocused) private var isFocused
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Poster(url: title.poster)
+                #if os(tvOS)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10).strokeBorder(.white, lineWidth: isFocused ? 6 : 0)
+                }
+                .shadow(color: .black.opacity(isFocused ? 0.6 : 0), radius: 20, y: 12)
+                .scaleEffect(isFocused ? 1.08 : 1)
+                .padding(.bottom, 12)
+                .animation(.easeOut(duration: 0.15), value: isFocused)
+                #endif
 
             Text(title.name)
                 .font(.subheadline.bold())
@@ -84,7 +94,7 @@ struct ServiceBadges: View {
     }
 }
 
-/// "IMDb 8.4 · MC 84" (plus Rotten Tomatoes if OMDb ever returns it again).
+/// "IMDb 8.4 · MC 84 · 🍅 91%", whichever are known.
 struct ScoresLine: View {
     let scores: CriticScores?
 

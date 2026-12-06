@@ -8,6 +8,13 @@ struct BrowseView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
+                    #if os(tvOS)
+                    // Part of the page: a navigation title would stay put and cover posters.
+                    Text("rebeccaTube")
+                        .font(.title2.bold())
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                    #endif
                     FilterBar(model: model)
                     results
                     Text("Data from TMDB and OMDb. This product uses the TMDB API but is not endorsed or certified by TMDB.")
@@ -16,7 +23,9 @@ struct BrowseView: View {
                 }
                 .padding(Layout.padding)
             }
+            #if !os(tvOS)
             .navigationTitle("rebeccaTube")
+            #endif
             .navigationDestination(for: Title.self) { TitleDetailView(title: $0) }
         }
         .task { if model.titles.isEmpty { model.reload() } }
@@ -31,22 +40,40 @@ struct BrowseView: View {
         } else if model.titles.isEmpty && !model.isLoading {
             ContentUnavailableView("Nothing matches", systemImage: "popcorn", description: Text("Try another vibe or loosen the critics filter."))
         } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: Layout.posterWidth), spacing: Layout.gridSpacing, alignment: .top)],
-                      alignment: .leading, spacing: Layout.gridSpacing) {
-                ForEach(model.titles) { title in
-                    NavigationLink(value: title) { TitleCard(title: title) }
-                        #if os(tvOS)
-                        .buttonStyle(.borderless)
-                        #else
-                        .buttonStyle(.plain)
-                        #endif
-                }
-            }
+            TitleGrid(titles: model.titles)
             if model.isLoading {
                 ProgressView().frame(maxWidth: .infinity)
             } else if model.canLoadMore {
                 Button("Show more") { model.loadMore() }
                     .frame(maxWidth: .infinity)
+            }
+        }
+    }
+}
+
+#if os(tvOS)
+/// No system effect: `TitleCard` draws its own, clearer highlight.
+private struct PosterButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+#endif
+
+/// Posters that open each title's details.
+struct TitleGrid: View {
+    let titles: [Title]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: Layout.posterWidth), spacing: Layout.gridSpacing, alignment: .top)],
+                  alignment: .leading, spacing: Layout.gridSpacing) {
+            ForEach(titles) { title in
+                NavigationLink(value: title) { TitleCard(title: title) }
+                    #if os(tvOS)
+                    .buttonStyle(PosterButtonStyle())
+                    #else
+                    .buttonStyle(.plain)
+                    #endif
             }
         }
     }

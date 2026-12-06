@@ -96,12 +96,14 @@ enum SortOrder: String, CaseIterable, Identifiable, Sendable {
 
 /// Minimum critic consensus.
 ///
-/// OMDb no longer returns Rotten Tomatoes scores, and only has Metacritic for
-/// movies, so the options are IMDb (everything) and Metacritic (movies).
+/// OMDb has IMDb scores for everything, but Rotten Tomatoes and Metacritic
+/// reliably only for movies.
 enum CriticFilter: String, CaseIterable, Identifiable, Sendable {
     case any = "Any"
     case imdb75 = "IMDb 7.5+"
     case imdb8 = "IMDb 8+"
+    case rottenTomatoes80 = "RT 80%+"
+    case rottenTomatoes90 = "RT 90%+"
     case metacritic70 = "Metacritic 70+"
     case metacritic80 = "Metacritic 80+"
 
@@ -112,13 +114,15 @@ enum CriticFilter: String, CaseIterable, Identifiable, Sendable {
         case .any: return true
         case .imdb75: return (scores?.imdb ?? 0) >= 7.5
         case .imdb8: return (scores?.imdb ?? 0) >= 8
+        case .rottenTomatoes80: return (scores?.rottenTomatoes ?? 0) >= 80
+        case .rottenTomatoes90: return (scores?.rottenTomatoes ?? 0) >= 90
         case .metacritic70: return (scores?.metacritic ?? 0) >= 70
         case .metacritic80: return (scores?.metacritic ?? 0) >= 80
         }
     }
 
-    /// Metacritic scores only exist for movies (with "Any", it effectively means movies).
+    /// Rotten Tomatoes and Metacritic are offered when movies are included.
     static func available(for length: Length) -> [CriticFilter] {
-        allCases.filter { length.searchesMovies.contains(true) || ($0 != .metacritic70 && $0 != .metacritic80) }
+        length.searchesMovies.contains(true) ? allCases : [.any, .imdb75, .imdb8]
     }
 }

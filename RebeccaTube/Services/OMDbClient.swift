@@ -11,7 +11,7 @@ actor OMDbClient {
         let fetched: Date
     }
 
-    private static let defaultsKey = "omdbScores.v1"
+    private static let defaultsKey = "omdbScores.v2"
     private static let maxAge: TimeInterval = 14 * 86_400
     private var cache: [String: Cached]
 
