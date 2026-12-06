@@ -63,19 +63,36 @@ private struct PosterButtonStyle: ButtonStyle {
 /// Posters that open each title's details.
 struct TitleGrid: View {
     let titles: [Title]
+    /// Apple TV: called when the highlight enters the first row.
+    var onFirstRowFocused: () -> Void = {}
+    @FocusState private var focused: Title.ID?
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: Layout.posterWidth), spacing: Layout.gridSpacing, alignment: .top)],
-                  alignment: .leading, spacing: Layout.gridSpacing) {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: Layout.gridSpacing) {
             ForEach(titles) { title in
                 NavigationLink(value: title) { TitleCard(title: title) }
                     #if os(tvOS)
                     .buttonStyle(PosterButtonStyle())
+                    .focused($focused, equals: title.id)
                     #else
                     .buttonStyle(.plain)
                     #endif
             }
         }
+        #if os(tvOS)
+        .onChange(of: focused) { old, new in
+            let firstRow = titles.prefix(columns.count).map(\.id)
+            if let new, firstRow.contains(new), !firstRow.contains(old ?? "") { onFirstRowFocused() }
+        }
+        #endif
+    }
+
+    private var columns: [GridItem] {
+        #if os(tvOS)
+        Array(repeating: GridItem(.flexible(), spacing: Layout.gridSpacing, alignment: .top), count: 5)
+        #else
+        [GridItem(.adaptive(minimum: Layout.posterWidth), spacing: Layout.gridSpacing, alignment: .top)]
+        #endif
     }
 }
 
@@ -84,7 +101,6 @@ enum Layout {
     static let padding: CGFloat = 60
     static let sectionSpacing: CGFloat = 40
     static let gridSpacing: CGFloat = 48
-    static let posterWidth: CGFloat = 240
     #else
     static let padding: CGFloat = 16
     static let sectionSpacing: CGFloat = 20

@@ -113,7 +113,7 @@ final class BrowseModel {
     }
 
     /// Most recent release / latest season first; undated titles last (stable).
-    private static func newestFirst(_ titles: [Title]) -> [Title] {
+    nonisolated static func newestFirst(_ titles: [Title]) -> [Title] {
         titles.enumerated().sorted { a, b in
             switch (a.element.recencyDate, b.element.recencyDate) {
             case let (x?, y?) where x != y: return x > y
@@ -125,7 +125,7 @@ final class BrowseModel {
     }
 
     /// [a1, a2], [b1, b2, b3] → a1, b1, a2, b2, b3 (keeps each list's popularity order).
-    private static func interleave(_ lists: [[Title]]) -> [Title] {
+    nonisolated static func interleave(_ lists: [[Title]]) -> [Title] {
         var result: [Title] = []
         for index in 0..<(lists.map(\.count).max() ?? 0) {
             for list in lists where index < list.count { result.append(list[index]) }

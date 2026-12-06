@@ -36,3 +36,11 @@ struct TitleRef: Hashable, Sendable {
     let id: Int
     let isMovie: Bool
 }
+
+/// A search result before its details are loaded.
+struct NamedTitle: Sendable {
+    let ref: TitleRef
+    let name: String
+    /// TMDB vote count: how well known it is.
+    let votes: Int
+}

@@ -2,7 +2,9 @@
 
 An iPhone, iPad and Apple TV app for finding something to watch on the streaming services we have: HBO Max, Netflix, Hulu, Disney+, Peacock, Paramount+, Starz and MGM+.
 
-**Search** finds a show or movie by name across all of our services. **Browse** filters by:
+**Search** takes titles, actors, or plain-English requests, typed or dictated: "funny 90s movies on Hulu", "shows like The Bear", "movies with Tom Hanks". It fixes typos and suggests searches as you type. The phrases it knows are in `RebeccaTube/Models/SearchIdea.swift` (rule-based, because Apple's language models aren't available to tvOS apps).
+
+**Browse** filters by:
 - **How long you have:** Any, ~½ hour, ~1 hour or Movie. Shows use season 1's typical episode length; movies show their runtime and when they'd finish if you start now.
 - **Vibe:** Comedy, Drama, Crime, True Crime, Mystery, Period, Sci-Fi & Fantasy, Feel-Good, and more.
 - **Sort:** Popular, or Newest (latest movie release or season premiere first).
