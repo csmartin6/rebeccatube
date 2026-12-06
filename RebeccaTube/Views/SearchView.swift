@@ -1,9 +1,10 @@
 import SwiftUI
+import UIKit
 
 /// Search by name, person, or plain-English request, typed or dictated.
 struct SearchView: View {
     @State private var model = SearchModel()
-    @State private var scroll = ScrollPosition(edge: .top)
+    @State private var page = SearchPage()
 
     var body: some View {
         NavigationStack {
@@ -11,8 +12,10 @@ struct SearchView: View {
                 results
                     .padding(Layout.padding)
                     .frame(maxWidth: .infinity)
+                    #if os(tvOS)
+                    .background { ScrollViewFinder(page: page) }
+                    #endif
             }
-            .scrollPosition($scroll)
             #if !os(tvOS)
             .navigationTitle("Search")
             #endif
@@ -47,10 +50,7 @@ struct SearchView: View {
                         .font(.headline)
                         .foregroundStyle(.secondary)
                 }
-                TitleGrid(titles: model.titles) {
-                    // Keep the keyboard on screen above the first row, or Up can't reach it.
-                    withAnimation { scroll.scrollTo(edge: .top) }
-                }
+                TitleGrid(titles: model.titles, loadsAllRows: true) { page.showKeyboard() }
             }
             // Keep the last results up while the next search loads.
             .opacity(model.phase == .searching ? 0.5 : 1)
@@ -78,3 +78,46 @@ struct SearchView: View {
     private static let hint = "Type, or tap the microphone and say something like “scary movies from the eighties” or “shows like The Bear”."
     #endif
 }
+
+/// Keeps the Apple TV keyboard on screen above the first row of results. Once it's
+/// scrolled away, Up can't reach it and the highlight is lost. SwiftUI's own scrolling
+/// can't do this: the keyboard sits above what it considers the top of the page.
+@MainActor
+final class SearchPage {
+    weak var scrollView: UIScrollView?
+
+    func showKeyboard() {
+        guard let scrollView else { return }
+        Task {
+            // Let the system finish scrolling to the highlighted poster, or it wins.
+            try? await Task.sleep(for: .milliseconds(350))
+            scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.adjustedContentInset.top), animated: true)
+        }
+    }
+}
+
+#if os(tvOS)
+/// Finds the scroll view this is placed in.
+private struct ScrollViewFinder: UIViewRepresentable {
+    let page: SearchPage
+
+    final class Probe: UIView {
+        var page: SearchPage?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            var view = superview
+            while let current = view, !(current is UIScrollView) { view = current.superview }
+            if let found = view as? UIScrollView { page?.scrollView = found }
+        }
+    }
+
+    func makeUIView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.page = page
+        return probe
+    }
+
+    func updateUIView(_ view: Probe, context: Context) {}
+}
+#endif

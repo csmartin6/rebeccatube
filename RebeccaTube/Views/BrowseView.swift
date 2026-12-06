@@ -63,37 +63,56 @@ private struct PosterButtonStyle: ButtonStyle {
 /// Posters that open each title's details.
 struct TitleGrid: View {
     let titles: [Title]
-    /// Apple TV: called when the highlight enters the first row.
+    /// Apple TV: create every row up front. Needed where the next row can be entirely
+    /// off screen, since the remote can't move to a row that doesn't exist yet.
+    var loadsAllRows = false
+    /// Apple TV: called when a poster in the first row is highlighted.
     var onFirstRowFocused: () -> Void = {}
-    @FocusState private var focused: Title.ID?
+
+    #if os(tvOS)
+    private static let columnCount = 5
 
     var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: Layout.gridSpacing) {
-            ForEach(titles) { title in
-                NavigationLink(value: title) { TitleCard(title: title) }
-                    #if os(tvOS)
-                    .buttonStyle(PosterButtonStyle())
-                    .focused($focused, equals: title.id)
-                    #else
-                    .buttonStyle(.plain)
-                    #endif
+        if loadsAllRows {
+            VStack(alignment: .leading, spacing: Layout.gridSpacing) {
+                ForEach(Array(stride(from: 0, to: titles.count, by: Self.columnCount)), id: \.self) { start in
+                    HStack(alignment: .top, spacing: Layout.gridSpacing) {
+                        ForEach(titles[start..<min(start + Self.columnCount, titles.count)]) { link(to: $0) }
+                        // Keep a short last row's posters the same width.
+                        ForEach(titles.count..<max(titles.count, start + Self.columnCount), id: \.self) { _ in
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                        }
+                    }
+                    .focusSection()
+                }
+            }
+        } else {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Layout.gridSpacing, alignment: .top), count: Self.columnCount),
+                      alignment: .leading, spacing: Layout.gridSpacing) {
+                ForEach(titles) { link(to: $0) }
             }
         }
-        #if os(tvOS)
-        .onChange(of: focused) { old, new in
-            let firstRow = titles.prefix(columns.count).map(\.id)
-            if let new, firstRow.contains(new), !firstRow.contains(old ?? "") { onFirstRowFocused() }
-        }
-        #endif
     }
 
-    private var columns: [GridItem] {
-        #if os(tvOS)
-        Array(repeating: GridItem(.flexible(), spacing: Layout.gridSpacing, alignment: .top), count: 5)
-        #else
-        [GridItem(.adaptive(minimum: Layout.posterWidth), spacing: Layout.gridSpacing, alignment: .top)]
-        #endif
+    private func link(to title: Title) -> some View {
+        NavigationLink(value: title) {
+            TitleCard(title: title) {
+                if titles.prefix(Self.columnCount).contains(title) { onFirstRowFocused() }
+            }
+        }
+        .buttonStyle(PosterButtonStyle())
     }
+    #else
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: Layout.posterWidth), spacing: Layout.gridSpacing, alignment: .top)],
+                  alignment: .leading, spacing: Layout.gridSpacing) {
+            ForEach(titles) { title in
+                NavigationLink(value: title) { TitleCard(title: title) }
+                    .buttonStyle(.plain)
+            }
+        }
+    }
+    #endif
 }
 
 enum Layout {

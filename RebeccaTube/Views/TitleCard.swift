@@ -3,6 +3,8 @@ import SwiftUI
 /// Poster with title, length, finish time, services and scores.
 struct TitleCard: View {
     let title: Title
+    /// Apple TV: called when highlighted, including on return from the detail page.
+    var onFocus: () -> Void = {}
     @Environment(\.isFocused) private var isFocused
 
     var body: some View {
@@ -31,6 +33,7 @@ struct TitleCard: View {
             ScoresLine(scores: title.scores)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: isFocused) { if isFocused { onFocus() } }
     }
 
     /// Full release date for movies from the past year (older ones just show the year).
